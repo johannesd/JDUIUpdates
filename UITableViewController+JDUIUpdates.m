@@ -10,6 +10,51 @@
 #import <objc/runtime.h>
 #import <BlocksKit/NSObject+BKBlockExecution.h>
 
+
+static char bindingsEndWithReuseKey;
+static char endedCellsKey;
+
+
+// Cells that are no longer displayed keep their bindings until they are used for another row
+@interface UITableViewCell (JDUIUpdates)
+
+@property (nonatomic, assign) BOOL jd_UIUpdates_bindingsEndWithReuse;
+
+@end
+
+
+@implementation UITableViewCell (JDUIUpdates)
+
++ (void)load
+{
+    Method original, swizzled;
+    original = class_getInstanceMethod(self, @selector(prepareForReuse));
+    swizzled = class_getInstanceMethod(self, @selector(jd_UIUpdates_prepareForReuse));
+    method_exchangeImplementations(original, swizzled);
+}
+
+- (void)jd_UIUpdates_prepareForReuse
+{
+    if (self.jd_UIUpdates_bindingsEndWithReuse) {
+        [self removeAllBindings];
+        self.jd_UIUpdates_bindingsEndWithReuse = FALSE;
+    }
+    [self jd_UIUpdates_prepareForReuse];
+}
+
+- (BOOL)jd_UIUpdates_bindingsEndWithReuse
+{
+    return [objc_getAssociatedObject(self, &bindingsEndWithReuseKey) boolValue];
+}
+
+- (void)setJd_UIUpdates_bindingsEndWithReuse:(BOOL)bindingsEndWithReuse
+{
+    objc_setAssociatedObject(self, &bindingsEndWithReuseKey, bindingsEndWithReuse ? @TRUE : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+@end
+
+
 @implementation UITableViewController (JDUIUpdates)
 
 //+ (void)load
@@ -49,6 +94,12 @@
 {
     [super jd_UIUpdates_deactivateUIUpdates];
     [self removeBindingsFromVisibleCells];
+    // The transforms of the bindings can retain this view controller, so they must not stay in the cells
+    NSHashTable *endedCells = objc_getAssociatedObject(self, &endedCellsKey);
+    for (UITableViewCell *cell in endedCells.allObjects) {
+        [cell removeAllBindings];
+    }
+    [endedCells removeAllObjects];
 }
 
 //- (void)jd_UIUpdates_dealloc
@@ -67,7 +118,19 @@
 
 - (void)tableView:(UITableView *)tableView didEndDisplayingCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    [cell removeAllBindings];
+    if (!self.uiUpdatesActivated) {
+        [cell removeAllBindings];
+        return;
+    }
+    // The table view can show this cell again for the same row without asking for a new one (for example when a list is
+    // scrolled beyond its end). Without its bindings, it would then no longer follow the data.
+    NSHashTable *endedCells = objc_getAssociatedObject(self, &endedCellsKey);
+    if (endedCells == nil) {
+        endedCells = [NSHashTable weakObjectsHashTable];
+        objc_setAssociatedObject(self, &endedCellsKey, endedCells, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    [endedCells addObject:cell];
+    cell.jd_UIUpdates_bindingsEndWithReuse = TRUE;
 }
 
 @end

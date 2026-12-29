@@ -16,7 +16,7 @@ Pod::Spec.new do |s|
   #
 
   s.name         = "JDUIUpdates"
-  s.version      = "0.1.2"
+  s.version      = "0.1.3"
   s.summary      = "Categories that make it easy to bind UI elements to a data source while preventing updates when the app is in the background"
 
   s.description  = <<-DESC
@@ -76,7 +76,7 @@ Pod::Spec.new do |s|
   #  Supports git, hg, svn and HTTP.
   #
 
-  s.source       = { :git => "https://github.com/johannesd/JDUIUpdates.git", :tag => "0.1.2" }
+  s.source       = { :git => "https://github.com/johannesd/JDUIUpdates.git", :tag => "0.1.3" }
 
 
   # ――― Source Code ―――――――――――――――――――――――――――――――――――――――――――――――――――――――――――――― #
